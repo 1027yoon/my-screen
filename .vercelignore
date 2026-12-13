@@ -1,0 +1,4 @@
+# Vercel에는 화면 파일만 올림 (Python은 돌지 않음)
+*.py
+requirements.txt
+README.md

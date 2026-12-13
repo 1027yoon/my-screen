@@ -1,0 +1,18 @@
+# 비밀값·환경 파일
+.env
+.env.*
+*.pem
+*.key
+
+# 내 컴퓨터에서만 쓰는 것
+.venv/
+node_modules/
+__pycache__/
+.claude/
+package.json
+package-lock.json
+
+# 원본 데이터(다시 받을 수 있고 크기가 큼, 다른 곳의 데이터를 통째로 재배포하지 않음)
+data/prices/
+data/*.csv
+data/*_meta.json

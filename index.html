@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코스피 상위 200 · 내 조건 검색</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1b1f24; --muted: #6a737d; --line: #e3e6ea;
+    --ok: #1a7f37; --ok-bg: #e8f5ec; --no: #b42318; --no-bg: #fdecea; --accent: #2f5bd3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 32px 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+  .panel b { font-weight: 600; }
+  .rules { margin: 0; padding-left: 18px; }
+  .rules li { margin: 2px 0; }
+  .interp { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card.near { border-style: dashed; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .name { font-size: 18px; font-weight: 700; }
+  .code { color: var(--muted); font-size: 13px; margin-left: 6px; font-weight: 400; }
+  .rank { font-size: 13px; color: var(--accent); white-space: nowrap; }
+  .price { font-size: 22px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .src { font-size: 12px; color: var(--muted); }
+  .checks { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .checks li { display: grid; grid-template-columns: 26px 1fr; gap: 6px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .checks li:last-child { border-bottom: 0; }
+  .mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .pass .mark { background: var(--ok-bg); color: var(--ok); }
+  .fail .mark { background: var(--no-bg); color: var(--no); }
+  .label { font-size: 13px; color: var(--muted); }
+  .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fail .val { color: var(--no); }
+  .meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .warn { color: var(--no); font-size: 12px; }
+  h3 { font-size: 16px; margin: 28px 0 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpi .row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .kpi .big { font-size: 20px; font-weight: 700; }
+  .mineC { color: #2f5bd3; } .kospiC { color: #7a8591; }
+  .chart { height: 300px; margin: 4px 0 6px; } .chart.tall { height: 380px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tbl th, .tbl td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl th { color: var(--muted); font-weight: 500; }
+  .up { color: #c0392b; } .down { color: #1e5bbf; }
+  .caveat { font-size: 13px; background: #fff8e6; border: 1px solid #f0dca8; border-radius: 8px; padding: 8px 12px; }
+  select { font: inherit; padding: 4px 6px; margin: 0 8px 8px; max-width: 100%; }
+  @media (max-width: 720px) { .kpis, .two { grid-template-columns: 1fr; } }
+  .verdict { font-size: 22px; font-weight: 800; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }
+  .verdict.bad { background: #fdecea; color: #b42318; border: 2px solid #f3b8b2; }
+  .verdict.ok { background: #e8f5ec; color: #1a7f37; border: 2px solid #b5dfc1; }
+  .verdict div + div { margin-top: 4px; }
+  tr.chosen td { background: #eef3ff; font-weight: 600; }
+  tr.orig td { background: #fff8e6; }
+  summary { cursor: pointer; font-weight: 600; }
+  footer { margin-top: 36px; font-size: 12px; color: var(--muted); }
+  footer a, .panel a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>코스피 시가총액 상위 200 · 내 조건 검색</h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="panel">
+    <ul class="rules">
+      <li><b>조건 1</b> 52주 최고가에서 10% 안</li>
+      <li><b>조건 2</b> 20일 평균 가격보다 위</li>
+      <li><b>조건 3</b> RS 점수 80점 이상</li>
+    </ul>
+    <div class="interp" id="interp"></div>
+  </div>
+
+  <h2 id="hitsTitle"></h2>
+  <div class="grid" id="hits"></div>
+
+  <section id="bt" hidden>
+    <h2>내 전략 5년 성적표</h2>
+    <p class="sub" id="btSub"></p>
+    <div class="panel">
+      <div class="interp" style="margin-top:0" id="btRules"></div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="panel"><div id="curve" class="chart"></div><div class="src" id="curveSrc"></div></div>
+    <div class="two">
+      <div class="panel"><table class="tbl" id="years"></table></div>
+      <div class="panel" id="tstats"></div>
+    </div>
+    <p class="caveat" id="caveat"></p>
+
+    <h3>종목 하나 골라 보기</h3>
+    <div class="panel">
+      <label class="label" for="pick">종목</label>
+      <select id="pick"></select>
+      <span class="src" id="pickInfo"></span>
+      <div id="stockChart" class="chart tall"></div>
+      <div class="src">▲ 산 자리(다음 날 시가) · ▼ 판 자리 · 봉차트는 FDR 수정주가 · 2021-12-13 ~ 2026-12-11</div>
+      <table class="tbl" id="tradeTbl"></table>
+    </div>
+  </section>
+
+  <section id="wf" hidden>
+    <h2>앞 4년, 뒤 1년 시험</h2>
+    <p class="sub" id="wfSub"></p>
+    <div id="verdict" class="verdict"></div>
+    <div class="interp" id="wfRule" style="margin:-4px 0 12px"></div>
+    <div class="panel"><div class="interp" style="margin-top:0" id="wfHow"></div></div>
+    <div class="two">
+      <div class="panel"><table class="tbl" id="wfTbl"></table></div>
+      <div class="panel" id="wfNotes"></div>
+    </div>
+    <details class="panel"><summary>앞 4년에서 시험한 조합 27개 전부 보기</summary><table class="tbl" id="wfGrid"></table></details>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="screen-data.js"></script>
+<script src="backtest-data.js"></script>
+<script src="walkforward-data.js"></script>
+<script>
+const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+const pct = n => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+const jo = n => n >= 1e12 ? (n / 1e12).toFixed(1) + "조원" : Math.round(n / 1e8).toLocaleString("ko-KR") + "억원";
+const md = s => s.slice(5).replace("-", "/");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function card(s, D, near) {
+  const P = "FDR 일별 주가", R = "달리나음 RS";
+  const capSrc = s.capSource === "RS"
+    ? `주식 수(FDR 상장목록) × 종가(${R}) · ${D.baseDate}`
+    : `주식 수(FDR 상장목록) × 종가(${P}) · ${D.baseDate} · RS 표에 없어 FDR 종가 사용`;
+  const row = (ok, label, val, src) => `
+    <li class="${ok ? "pass" : "fail"}">
+      <span class="mark">${ok ? "✓" : "✗"}</span>
+      <div><div class="label">${label}</div><div class="val">${val}</div><div class="src">${src}</div></div>
+    </li>`;
+  const c = s.checks;
+  return `
+  <article class="card${near ? " near" : ""}">
+    <div class="top">
+      <div class="name">${esc(s.name)}<span class="code">${s.code}</span></div>
+      <div class="rank">시총 ${s.rank}위</div>
+    </div>
+    <div class="price">${won(s.close)}</div>
+    <div class="src">종가 · ${s.closeDate} · ${P}</div>
+    ${s.stale ? `<div class="warn">기준일(${D.baseDate}) 종가가 없어 ${s.closeDate} 종가를 씀</div>` : ""}
+    <ul class="checks">
+      ${row(c.high, "① 52주 최고가 대비", `${pct(s.fromHigh)} <span class="label">(최고 ${won(s.high52)}, ${s.high52Date})</span>`,
+        `장중 고가 기준(FDR이 수정한 과거 가격 그대로) · ${s.high52From} ~ ${D.baseDate} · ${P}`)}
+      ${row(c.sma, "② 20일 평균 대비", s.sma20 == null ? "계산 불가(거래일 20일 미만)" : `${pct(s.vsSma)} <span class="label">(평균 ${won(s.sma20)})</span>`,
+        s.sma20 == null ? P : `종가 20일 평균 · ${s.sma20From} ~ ${D.baseDate} · ${P}`)}
+      ${row(c.rs, "③ RS 점수", s.rs == null ? "점수 없음(RS 표에 없음)" : `${s.rs}점`,
+        `${D.sources.rs.date} · ${R}`)}
+    </ul>
+    <div class="meta">시가총액 ${jo(s.marcap)} — ${capSrc}</div>
+  </article>`;
+}
+
+function render(D) {
+  const S = D.sources;
+  document.getElementById("sub").textContent =
+    `기준일 ${D.baseDate}(금) 종가 · 대상 ${D.universe}종목 · 데이터 만든 시각 ${D.built.replace("T", " ")}`;
+  document.getElementById("interp").textContent =
+    "해석: ①은 기준일까지 1년(365일) 동안의 장중 최고가 대비 기준일 종가가 −10% 이상, " +
+    "②는 기준일 종가가 기준일을 포함한 최근 20거래일 종가 평균보다 높음(같으면 탈락), " +
+    "③은 달리나음 RS 사이트의 가장 최근 코스피 상대강도 표 점수, 시총 순위는 상장목록 주식 수 × RS 표 종가로 정했습니다.";
+
+  const hits = D.stocks.filter(s => s.failed === 0).sort((a, b) => a.rank - b.rank);
+  const box = document.getElementById("hits"), title = document.getElementById("hitsTitle");
+  if (hits.length) {
+    title.textContent = `조건에 맞는 종목 ${hits.length}개 (시총 순)`;
+    box.innerHTML = hits.map(s => card(s, D, false)).join("");
+  } else {
+    const near = [...D.stocks].sort((a, b) => a.failed - b.failed || a.shortfall - b.shortfall).slice(0, 3);
+    title.innerHTML = `조건에 맞는 종목이 없어요 — 아깝게 빠진 종목 3개
+      <div class="interp" style="font-weight:400">가까운 순서: 못 맞춘 조건 수가 적은 순, 같으면 모자란 정도(①·② %p + ③ 점수 차)의 합이 작은 순</div>`;
+    box.innerHTML = near.map(s => card(s, D, true)).join("");
+  }
+
+  document.getElementById("foot").innerHTML =
+    `출처 — RS 점수·시총용 종가: <a href="${S.rs.url}" target="_blank" rel="noopener">${esc(S.rs.name)}</a> ${S.rs.date} 표(공개된 점수만 읽음) · ` +
+    `주식 수: ${esc(S.listing.name)} (받은 시각 ${S.listing.fetched.replace("T", " ")}) · ` +
+    `일별 주가: ${esc(S.price.name)} · 저장 위치: data/ 폴더`;
+}
+
+render(window.SCREEN);
+
+// ---------- 내 전략 5년 성적표 ----------
+const sgn = (n, d = 1) => `<span class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${n > 0 ? "+" : ""}${n.toFixed(d)}%</span>`;
+
+function renderBacktest(B) {
+  if (!B) return;
+  document.getElementById("bt").hidden = false;
+  const [p0, p1] = B.period;
+  const SRC = `${p0} ~ ${p1} · FDR 수정주가, 코스피 지수 KS11(FDR)`;
+  document.getElementById("btSub").textContent =
+    `${p0} ~ ${p1} · 지금 시총 상위 ${B.stocksTested}종목 · Backtesting.py · 사고팔 때마다 ${(B.cost * 100).toFixed(2)}% 비용 뺌 · 만든 시각 ${B.built.replace("T", " ")}`;
+  document.getElementById("btRules").textContent =
+    `해석: 그날 종가로 세 조건이 맞으면 다음 거래일 시가에 사고, 산 값보다 +${B.tp * 100}%면 익절·−${B.sl * 100}%면 손절(산 다음 날부터 장중에 적용). ` +
+    (B.hold ? `둘 다 아니면 산 뒤 ${B.hold}거래일째 시가에 팝니다. ` : `기간 제한 없이 둘 중 하나에 닿을 때까지 들고 있고, 시험 마지막 날까지 못 팔면 그날 종가로 계산합니다. `) + `RS는 그날까지의 종가로 2×3개월 + 6·9·12개월 수익을 더한 점수를 그날 1년 이상 거래된 코스피 종목끼리 순위 매긴 1~99점입니다. ` +
+    `"내 전략"은 돈을 ${B.stocksTested}종목에 똑같이 나눠 두고 종목마다 따로 이 규칙을 따른 결과의 합이라, 신호가 없을 땐 현금으로 쉽니다.`;
+
+  const k = (title, a, b, fmt) => `<div class="kpi"><div class="label">${title}</div>
+    <div class="row"><span class="mineC">내 전략</span><span class="big">${fmt(a)}</span></div>
+    <div class="row"><span class="kospiC">코스피 그냥 들고 있기</span><span class="big">${fmt(b)}</span></div>
+    <div class="src">${SRC}</div></div>`;
+  document.getElementById("kpis").innerHTML =
+    k("5년 총수익률", B.mine.total, B.kospi.total, n => sgn(n)) +
+    k("연평균 수익률", B.mine.cagr, B.kospi.cagr, n => sgn(n)) +
+    k("최대 낙폭(고점 대비)", B.mine.mdd, B.kospi.mdd, n => sgn(n));
+
+  // 누적 수익률 곡선
+  const L = LightweightCharts;
+  const pf = { type: "custom", formatter: v => (v > 0 ? "+" : "") + v.toFixed(1) + "%" };
+  const cc = L.createChart(document.getElementById("curve"), { autoSize: true, layout: { textColor: "#444" },
+    grid: { vertLines: { visible: false } }, rightPriceScale: { borderVisible: false } });
+  const s1 = cc.addSeries(L.LineSeries, { color: "#2f5bd3", lineWidth: 2, title: "내 전략", priceFormat: pf });
+  const s2 = cc.addSeries(L.LineSeries, { color: "#9aa4ae", lineWidth: 2, title: "코스피", priceFormat: pf });
+  s1.setData(B.curve.map(r => ({ time: r[0], value: r[1] })));
+  s2.setData(B.curve.map(r => ({ time: r[0], value: r[2] })));
+  cc.timeScale().fitContent();
+  document.getElementById("curveSrc").textContent = `누적 수익률(%) · ${SRC}`;
+
+  document.getElementById("years").innerHTML =
+    `<tr><th>연도</th><th>내 전략</th><th>코스피</th><th>산 횟수</th></tr>` +
+    B.byYear.map(y => `<tr><td>${y.year}${y.year === +p0.slice(0, 4) || y.year === +p1.slice(0, 4) ? "*" : ""}</td>
+      <td>${sgn(y.mine)}</td><td>${sgn(y.kospi)}</td><td>${y.trades.toLocaleString()}</td></tr>`).join("") +
+    `<tr><td colspan="4" class="src" style="text-align:left">* ${p0.slice(0, 4)}·${p1.slice(0, 4)}년은 시험 기간에 든 날만 계산 · ${SRC}</td></tr>`;
+
+  const T = B.trades, R = T.reasons;
+  document.getElementById("tstats").innerHTML = `<table class="tbl">
+    <tr><th>거래 한 번 한 번</th><th></th></tr>
+    <tr><td>거래 수</td><td>${T.n.toLocaleString()}번</td></tr>
+    <tr><td>이긴 거래 비율</td><td>${T.winRate}%</td></tr>
+    <tr><td>거래당 평균 / 중간값 (비용 뺀 뒤)</td><td>${sgn(T.avg, 2)} / ${sgn(T.median, 2)}</td></tr>
+    <tr><td>평균 보유 기간</td><td>${T.avgDays}거래일</td></tr>
+    <tr><td>판 이유</td><td>익절 ${R["익절"] || 0} · 손절 ${R["손절"] || 0}${B.hold ? ` · ${B.hold}일 ${R[B.hold + "일"] || 0}` : ""}${R["시험 끝"] ? " · 시험 끝 " + R["시험 끝"] : ""}</td></tr>
+    <tr><td>가장 좋았던 거래</td><td>${esc(T.best.name)} ${T.best.in} ${sgn(T.best.ret)}</td></tr>
+    <tr><td>가장 나빴던 거래</td><td>${esc(T.worst.name)} ${T.worst.in} ${sgn(T.worst.ret)}</td></tr>
+    <tr><td>돈이 주식에 들어가 있던 비율</td><td>평균 ${B.exposure}%</td></tr>
+    <tr><td colspan="2" class="src" style="text-align:left">${SRC}</td></tr></table>`;
+
+  const slPct = Math.round((R["손절"] || 0) / T.n * 100);
+  document.getElementById("tstats").innerHTML +=
+    `<p class="interp">왜 코스피보다 낮나: 신호가 있을 때만 사서 돈의 평균 ${B.exposure}%만 주식에 들어가 있었고(나머지는 현금), ` +
+    `거래의 ${slPct}%가 −${B.sl * 100}% 손절로 끝나 거래당 중간값이 ${T.median}%입니다. 코스피가 크게 오른 해(2025년 등)에 현금 비중이 커서 차이가 벌어졌습니다.</p>`;
+
+  document.getElementById("caveat").innerHTML =
+    `⚠ 지금(2026-12-11) 시총 상위 200종목만으로 과거를 시험했기 때문에, 그사이 상장폐지되거나 순위 밖으로 밀려난 종목이 빠져 결과가 실제보다 좋게 나올 수 있습니다. ` +
+    `<span class="src">(참고: 같은 ${B.stocksTested}종목을 똑같이 나눠 그냥 들고 있었다면 ${sgn(B.hold200.total)} — 코스피 ${sgn(B.kospi.total)}보다 높은 만큼이 이 쏠림의 크기를 보여 줍니다. ` +
+    `내가 계산한 RS와 달리나음 RS(${p1})의 상관계수 ${B.rsCheck.corr}, 평균 차이 ${B.rsCheck.meanAbsDiff}점, ${B.rsCheck.n}종목 비교)</span>`;
+
+  // 종목 고르기
+  const pick = document.getElementById("pick");
+  const hitCodes = new Set(window.SCREEN.stocks.filter(s => s.failed === 0).map(s => s.code));
+  pick.innerHTML = B.stocks.map(s =>
+    `<option value="${s.code}">${s.rank}위 ${esc(s.name)} · 거래 ${s.trades}번 · ${s.ret > 0 ? "+" : ""}${s.ret.toFixed(1)}%${hitCodes.has(s.code) ? " · 오늘 조건 충족" : ""}</option>`).join("");
+  const sc = L.createChart(document.getElementById("stockChart"), { autoSize: true, layout: { textColor: "#444" },
+    grid: { vertLines: { visible: false } }, localization: { priceFormatter: v => Math.round(v).toLocaleString("ko-KR") } });
+  const candles = sc.addSeries(L.CandlestickSeries, { upColor: "#d24b3e", downColor: "#2f6bd3", borderVisible: false,
+    wickUpColor: "#d24b3e", wickDownColor: "#2f6bd3" });
+  const markers = L.createSeriesMarkers(candles, []);
+
+  async function show(code) {
+    const s = B.stocks.find(x => x.code === code);
+    const d = await fetch(`data/bt/${code}.json`).then(r => r.json());
+    candles.setData(d.bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+    const m = [];
+    d.trades.forEach(t => {
+      m.push({ time: t.in, position: "belowBar", color: "#c0392b", shape: "arrowUp", text: "▲" });
+      m.push({ time: t.out, position: "aboveBar", color: t.ret > 0 ? "#c0392b" : "#1e5bbf", shape: "arrowDown",
+        text: `▼${t.ret > 0 ? "+" : ""}${t.ret.toFixed(0)}%` });
+    });
+    m.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
+    markers.setMarkers(m);
+    sc.timeScale().fitContent();
+    document.getElementById("pickInfo").innerHTML =
+      `이 종목에서 이 규칙만 따랐다면 ${sgn(s.ret)} · 거래 ${s.trades}번 중 ${s.wins}번 이익 · ${p0} ~ ${p1} · FDR 수정주가`;
+    document.getElementById("tradeTbl").innerHTML = d.trades.length
+      ? `<tr><th>산 날</th><th>산 값</th><th>판 날</th><th>판 값</th><th>보유</th><th>판 이유</th><th>수익(비용 뺀 뒤)</th></tr>` +
+        d.trades.slice().reverse().map(t => `<tr><td>${t.in}</td><td>${Math.round(t.inPx).toLocaleString()}</td>
+          <td>${t.out}</td><td>${Math.round(t.outPx).toLocaleString()}</td><td>${t.days}일</td><td>${t.why}</td><td>${sgn(t.ret, 2)}</td></tr>`).join("")
+      : `<tr><td class="src">5년 동안 조건이 한 번도 맞지 않아 거래가 없습니다.</td></tr>`;
+  }
+  pick.onchange = () => show(pick.value);
+  const first = B.stocks.find(s => hitCodes.has(s.code)) || B.stocks[0];
+  pick.value = first.code;
+  show(first.code);
+}
+renderBacktest(window.BACKTEST);
+
+// ---------- 앞 4년, 뒤 1년 시험 ----------
+function renderWalkForward(W) {
+  if (!W) return;
+  document.getElementById("wf").hidden = false;
+  const I = W.is, O = W.oos, C = W.chosen, G = W.grid;
+  const SRC = "FDR 수정주가, 코스피 지수 KS11(FDR)";
+  const combo = c => `52주 최고가에서 ${Math.round(c.hi * 100)}% 안 · ${c.sma}일 평균 위 · RS ${c.rs}점 이상`;
+  document.getElementById("wfSub").textContent =
+    `앞 4년 ${I.period[0]} ~ ${I.period[1]} · 뒤 1년 ${O.period[0]} ~ ${O.period[1]} · 사고팔 때마다 0.25% 비용 뺌 · 만든 시각 ${W.built.replace("T", " ")}`;
+
+  const v = document.getElementById("verdict");
+  if (W.flags.length) { v.className = "verdict bad"; v.innerHTML = W.flags.map(f => `<div>⚠ ${f}</div>`).join(""); }
+  else { v.className = "verdict ok"; v.textContent = "뒤 1년에도 크게 무너지지 않음 — 과거에만 맞는 조건이라는 신호는 없음"; }
+  document.getElementById("wfRule").textContent =
+    `판정 기준: ${W.rule} (이번: 뒤 1년 ${O.total > 0 ? "+" : ""}${O.total}% vs 기준선 ${(I.annual / 2).toFixed(2)}%, 거래 앞 ${I.trades.toLocaleString()}번·뒤 ${O.trades.toLocaleString()}번)`;
+
+  document.getElementById("wfHow").textContent =
+    `고른 방법: 앞 4년 데이터만 넣고 52주 최고가 거리 ${G.hi.map(x => Math.round(x * 100) + "%").join("·")}, 평균 기간 ${G.sma_n.join("·")}일, RS ${G.rs_min.join("·")}점을 ` +
+    `섞은 ${W.table.length}개 조합을 시험해 4년 수익률이 가장 높은 조합(거래 ${W.minTrades}번 이상)을 골랐습니다 → ${combo(C)}. ` +
+    `뒤 1년은 고를 때 가격을 아예 넘기지 않았고, 그 조합 그대로 보유 종목 없이 새로 시작해 채점했습니다. 파는 규칙은 +24% 익절·−8% 손절 그대로입니다.`;
+
+  const f = (n, d = 1) => n == null ? "—" : sgn(n, d);
+  const n = x => x == null ? "—" : x.toLocaleString();
+  const rows = [
+    ["수익률 (기간 전체)", f(I.total), f(O.total)],
+    ["연 환산 수익률", f(I.annual), f(O.annual)],
+    ["최대 낙폭", f(I.mdd), f(O.mdd)],
+    ["승률", I.winRate + "%", O.winRate + "%"],
+    ["거래 횟수", n(I.trades) + "번", n(O.trades) + "번"],
+    ["손익비 (평균 이익 ÷ 평균 손실)", `${I.payoff} <span class="src">(${f(I.avgWin)} ÷ ${(-I.avgLoss).toFixed(1)}%)</span>`,
+      `${O.payoff} <span class="src">(${f(O.avgWin)} ÷ ${(-O.avgLoss).toFixed(1)}%)</span>`],
+    ["코스피 그냥 들고 있기 수익률", f(I.kospi.total), f(O.kospi.total)],
+    ["코스피 최대 낙폭", f(I.kospi.mdd), f(O.kospi.mdd)],
+  ];
+  document.getElementById("wfTbl").innerHTML =
+    `<tr><th>고른 조합</th><th>앞 4년</th><th>뒤 1년</th></tr>` +
+    rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("") +
+    `<tr><td colspan="3" class="src" style="text-align:left">앞 4년 ${I.period[0]} ~ ${I.period[1]} · 뒤 1년 ${O.period[0]} ~ ${O.period[1]} · ${SRC} · 승률·손익비는 비용 뺀 거래 수익 기준</td></tr>`;
+
+  const Oi = W.original.is, Oo = W.original.oos;
+  const pay = W.table.map(t => t.payoff);
+  const atEdge = C.hi === Math.max(...G.hi) || C.rs === Math.min(...G.rs_min) || C.hi === Math.min(...G.hi) || C.rs === Math.max(...G.rs_min);
+  document.getElementById("wfNotes").innerHTML = `
+    <table class="tbl"><tr><th>원래 조건 (10% · 20일 · 80점)</th><th>앞 4년</th><th>뒤 1년</th></tr>
+      <tr><td>수익률</td><td>${f(Oi.total)}</td><td>${f(Oo.total)}</td></tr>
+      <tr><td>손익비</td><td>${Oi.payoff}</td><td>${Oo.payoff}</td></tr>
+      <tr><td>거래 횟수</td><td>${n(Oi.trades)}번</td><td>${n(Oo.trades)}번</td></tr></table>
+    <p class="interp">읽는 법: 27개 조합 모두 손익비가 ${Math.min(...pay)}~${Math.max(...pay)}로 거의 같습니다. 숫자를 바꿔도 거래 하나하나의 질은 비슷하고,
+      수익률 차이는 주로 조건이 느슨해 더 자주 사서 돈이 더 오래 주식에 있었기 때문입니다.${atEdge ? " 고른 숫자가 시험한 범위의 끝에 있어, 범위를 넓히면 더 느슨한 쪽이 뽑힐 수 있습니다." : ""}
+      뒤 1년에도 손익비(${O.payoff})와 승률(${O.winRate}%)이 앞 4년과 비슷하게 유지됐지만, 코스피(${O.kospi.total > 0 ? "+" : ""}${O.kospi.total}%)보다는 낮습니다.
+      종목은 두 기간 모두 지금 시총 상위 200개라, 사라진 종목이 빠지는 문제는 여기에도 그대로 있습니다.</p>`;
+
+  document.getElementById("wfGrid").innerHTML =
+    `<tr><th>52주 최고가에서</th><th>평균</th><th>RS</th><th>앞 4년 수익률</th><th>최대 낙폭</th><th>승률</th><th>거래</th><th>손익비</th></tr>` +
+    W.table.map(t => {
+      const cls = t.hi === C.hi && t.sma === C.sma && t.rs === C.rs ? "chosen" : t.hi === 0.1 && t.sma === 20 && t.rs === 80 ? "orig" : "";
+      return `<tr class="${cls}"><td>${Math.round(t.hi * 100)}% 안${cls === "chosen" ? " ← 고름" : cls === "orig" ? " ← 원래" : ""}</td><td>${t.sma}일</td><td>${t.rs}점</td>
+        <td>${f(t.total)}</td><td>${f(t.mdd)}</td><td>${t.winRate}%</td><td>${n(t.trades)}</td><td>${t.payoff}</td></tr>`;
+    }).join("") +
+    `<tr><td colspan="8" class="src" style="text-align:left">앞 4년 ${I.period[0]} ~ ${I.period[1]}만 사용 · ${SRC}</td></tr>`;
+}
+renderWalkForward(window.WALKFORWARD);
+</script>
+</body>
+</html>
